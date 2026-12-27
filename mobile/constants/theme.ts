@@ -1,4 +1,3 @@
-
 // constants/theme.ts
 export const Colors = {
   primary: '#2E9E7C',

@@ -1,75 +1,33 @@
-import * as Notifications from "expo-notifications";
+import { Linking, Platform } from 'react-native';
+import { CRISIS_RESOURCES } from '../constants/resources';
+import type { CheckinInput } from '../types/checkin';
+import { api } from './api';
 
-export type CrisisLevel = 1 | 2 | 3 | 4;
-
-export interface CrisisAssessment {
-  level: CrisisLevel;
-  triggers: string[];
-  recommendedAction: string;
+// Local mirror of the server's check-in rules so the safety response appears instantly, even offline.
+// Levels: 0 none, 2 moderate, 3 high, 4 imminent. The server remains the source of truth for alerts.
+export function assessCheckinLocal(c: Pick<CheckinInput, 'mood' | 'cssrs'>): number {
+  let level = 0;
+  if (c.cssrs.ideation) level = Math.max(level, 2);
+  if (c.cssrs.behavior || c.cssrs.plan || c.cssrs.intent) level = Math.max(level, 3);
+  if (c.cssrs.plan && c.cssrs.intent) level = Math.max(level, 4);
+  if (c.mood <= 2) level = Math.max(level, 2);
+  return level;
 }
 
-export const assessCrisisLevel = (
-  cssrsResponse: string,
-  moodScore: number,
-  passiveSignals: PassiveSignals,
-  recentCheckins: DailyCheckin[],
-): CrisisAssessment => {
-  const triggers: string[] = [];
-  let level: CrisisLevel = 1;
+export async function reportCrisisEvent(
+  level: number,
+  triggeredBy: 'cssrs_response' | 'explicit_disclosure' | 'passive_signal' | 'checkin_pattern' | 'missed_engagement',
+  details: Record<string, string | number | boolean> = {}
+): Promise<void> {
+  const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined;
+  await api('/api/crisis/event', { method: 'POST', body: { level, triggeredBy, details, platform } });
+}
 
-  // CSSRS positive response
-  if (cssrsResponse.includes("ideation")) {
-    triggers.push("Reported suicidal ideation");
-    level = Math.max(level, 2) as CrisisLevel;
-  }
-  if (cssrsResponse.includes("plan") || cssrsResponse.includes("intent")) {
-    triggers.push("Reported plan or intent");
-    level = 3;
-  }
+export const callLifeline = (): Promise<void> => Linking.openURL(`tel:${CRISIS_RESOURCES.lifeline.phone}`);
+export const callEmergency = (): Promise<void> => Linking.openURL(`tel:${CRISIS_RESOURCES.emergency.phone}`);
 
-  // Severe mood score
-  if (moodScore <= 2) {
-    triggers.push("Severe low mood");
-    level = Math.max(level, 2) as CrisisLevel;
-  }
-
-  // Prodromal pattern: 3+ nights < 5 hrs sleep
-  const recentSleep = recentCheckins.slice(-3).map((c) => c.sleep);
-  if (recentSleep.every((s) => s < 5)) {
-    triggers.push("Severely disrupted sleep pattern (3+ nights)");
-    level = Math.max(level, 2) as CrisisLevel;
-  }
-
-  // Stopped app engagement (potential withdrawal)
-  if (passiveSignals.daysSinceLastCheckin > 3) {
-    triggers.push("Disengaged from app 3+ days");
-    level = Math.max(level, 1) as CrisisLevel;
-  }
-
-  const actions = {
-    1: "Offer in-app coping tools, suggest clinician contact",
-    2: "Alert caregiver, send secure message to care team, provide crisis lines",
-    3: "Immediate caregiver alert, clinical team call, display 988 prominently",
-    4: "Display emergency services, notify all contacts, log for review",
-  };
-
-  return { level, triggers, recommendedAction: actions[level] };
-};
-
-export const sendCrisisAlert = async (
-  patientId: string,
-  level: CrisisLevel,
-  caregiverPushToken: string,
-): Promise<void> => {
-  if (level >= 2) {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: "⚠️ MindBridge Care Alert",
-        body: `Your care circle member may need support. Please check in with them.`,
-        data: { patientId, level, type: "crisis_alert" },
-      },
-      trigger: null, // immediate
-    });
-  }
-  // Also send to backend → care team dashboard in real-time
-};
+export function textCrisisLine(): Promise<void> {
+  const { sms, keyword } = CRISIS_RESOURCES.textLine;
+  const sep = Platform.OS === 'ios' ? '&' : '?';
+  return Linking.openURL(`sms:${sms}${sep}body=${keyword}`);
+}

@@ -1,31 +1,41 @@
-// types/medications.ts
+export type Frequency = 'daily' | 'twice-daily' | 'three-times-daily' | 'weekly' | 'monthly' | 'prn' | 'custom';
+
 export interface Medication {
   id: string;
   name: string;
   dose: string;
-  frequency:
-    | "daily"
-    | "twice-daily"
-    | "three-times-daily"
-    | "weekly"
-    | "monthly"
-    | "prn";
-  times: string[]; // e.g. ['08:00', '20:00']
-  type: "oral" | "injection" | "patch" | "prn";
+  frequency: Frequency;
+  times: string[]; // 'HH:MM'
+  route: string;
+  isPrn: boolean;
+  isLai: boolean;
+  laiIntervalDays: number | null;
+  laiNextDue: string | null;
   color: string;
-  prescribedBy: string;
-  startDate: Date;
-  notes?: string;
-  sideEffectsToWatch?: string[];
-  isLAI?: boolean; // Long-acting injectable
-  laiIntervalDays?: number;
+  sideEffectsToWatch: string[];
+  notes: string | null;
+  startDate: string;
 }
 
-export interface MedLog {
+export interface TodayDose {
   medicationId: string;
-  scheduledTime: Date;
-  takenTime?: Date;
+  name: string;
+  dose: string;
+  color: string;
+  isLai: boolean;
+  time: string; // 'HH:MM'
+  scheduledTime: string; // ISO timestamp
   taken: boolean;
-  skippedReason?: string;
-  sideEffectsReported?: string[];
+  takenAt: string | null;
+  skipped: boolean;
+  skipReason: string | null;
 }
+
+export interface Adherence {
+  name: string;
+  scheduled: number;
+  taken: number;
+  adherencePct: number | null;
+}
+
+export type SkipReason = 'forgot' | 'side_effects' | 'felt_well' | 'cost' | 'supply' | 'other';

@@ -1,13 +1,37 @@
-export interface DailyCheckin {
-  date: string;
-  mood: number; // 1-10
-  sleep: number; // hours
-  energy: number; // 1-10
-  stress: number; // 1-10
+export interface CssrsAnswers {
+  ideation: boolean;
+  plan: boolean;
+  intent: boolean;
+  behavior: boolean;
+}
+
+export interface CheckinInput {
+  date: string; // YYYY-MM-DD in the patient's local day
+  mood: number;
+  sleepHours?: number;
+  energy?: number;
+  stress?: number;
+  anxiety?: number;
   symptoms: string[];
-  notes?: string;
+  cssrs: CssrsAnswers;
   phq9Score?: number;
-  ymrsScore?: number;
-  cssrsResponse?: string;
-  completedAt: Date;
+  notes?: string;
+  durationSeconds?: number;
+  platform?: 'ios' | 'android';
+}
+
+export interface CheckinRecord {
+  date: string;
+  mood: number;
+  sleep: number | null;
+  energy: number | null;
+  stress: number | null;
+  anxiety: number | null;
+  symptoms: string[];
+  flagged: boolean;
+}
+
+export interface CheckinResult {
+  id: string;
+  crisis: { level: number; eventId: string } | null;
 }

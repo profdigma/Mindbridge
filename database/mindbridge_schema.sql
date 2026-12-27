@@ -17,6 +17,16 @@
 -- ============================================================
 
 -- ── Extensions ────────────────────────────────────────────────────────────
+-- Roles are created first because RLS policies below reference them (idempotent).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'patient_role') THEN CREATE ROLE patient_role NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'clinician_role') THEN CREATE ROLE clinician_role NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'caregiver_role') THEN CREATE ROLE caregiver_role NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'system_role') THEN CREATE ROLE system_role NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'readonly_research') THEN CREATE ROLE readonly_research NOLOGIN; END IF;
+END $$;
+
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";      -- UUID generation
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";        -- Encryption functions
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";         -- Full-text search (medication names)
@@ -643,10 +653,10 @@ CREATE TABLE clinical.clinician_patient_summaries (
     avg_mood_7d                 DECIMAL(4,2),
     avg_sleep_7d                DECIMAL(4,2),
     avg_energy_7d               DECIMAL(4,2),
-    checkin_completion_7d       DECIMAL(4,2), -- % of days with check-in
+    checkin_completion_7d       DECIMAL(5,2), -- % of days with check-in
 
     -- 30-day medication adherence
-    med_adherence_30d           DECIMAL(4,2),
+    med_adherence_30d           DECIMAL(5,2),
 
     -- Latest scale scores
     latest_phq9                 SMALLINT,
@@ -899,11 +909,6 @@ CREATE TRIGGER trg_cssrs_positive
 -- ============================================================
 
 -- Application roles (grant to application service accounts)
-CREATE ROLE patient_role NOLOGIN;
-CREATE ROLE clinician_role NOLOGIN;
-CREATE ROLE caregiver_role NOLOGIN;
-CREATE ROLE system_role NOLOGIN;
-CREATE ROLE readonly_research NOLOGIN;   -- IRB-approved, anonymized data only
 
 -- Patient role: own data only (enforced by RLS above)
 GRANT USAGE ON SCHEMA clinical, monitoring TO patient_role;

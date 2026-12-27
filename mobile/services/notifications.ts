@@ -1,36 +1,45 @@
-
-// services/notifications.ts
 import * as Notifications from 'expo-notifications';
-import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 
-export const scheduleMedReminder = async (med: Medication): Promise<void> => {
-  for (const timeStr of med.times) {
-    const [hours, minutes] = timeStr.split(':').map(Number);
-
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: `💊 Time for ${med.name}`,
-        body: `${med.dose} · Tap to log in MindBridge`,
-        data: { medicationId: med.id, action: 'take_med' },
-        categoryIdentifier: 'MEDICATION',
-      },
-      trigger: {
-        hour: hours,
-        minute: minutes,
-        repeats: true,
-      },
+// Show reminders even while the app is open.
+export function setupNotifications(): void {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+  if (Platform.OS === 'android') {
+    void Notifications.setNotificationChannelAsync('default', {
+      name: 'MindBridge reminders',
+      importance: Notifications.AndroidImportance.HIGH,
     });
   }
-};
+}
 
-// Set up notification categories with actions
-export const setupNotificationCategories = async (): Promise<void> => {
-  await Notifications.setNotificationCategoryAsync('MEDICATION', [
-    { identifier: 'TAKEN', buttonTitle: '✓ Taken', options: { isDestructive: false } },
-    { identifier: 'SNOOZE', buttonTitle: '⏰ Remind in 30 min', options: {} },
-    { identifier: 'SKIP', buttonTitle: 'Skip this dose', options: { isDestructive: true } },
-  ]);
-};
-```
+export async function requestNotificationPermission(): Promise<boolean> {
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) return true;
+  const asked = await Notifications.requestPermissionsAsync();
+  return asked.granted;
+}
 
----
+// Notification text is intentionally generic so nothing sensitive shows on a lock screen.
+export function scheduleDailyReminder(id: string, title: string, body: string, hour: number, minute: number): Promise<string> {
+  return Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { title, body },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
+  });
+}
+
+export async function cancelRemindersWithPrefix(prefix: string): Promise<void> {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    all.filter((n) => n.identifier.startsWith(prefix)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
+  );
+}
+
+export const cancelAllReminders = (): Promise<void> => Notifications.cancelAllScheduledNotificationsAsync();
